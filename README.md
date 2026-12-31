@@ -124,6 +124,13 @@ pytest
 
 One engine is enough; missing ones are skipped.
 
+The versions change the numbers. Newton 1.9.0 needs Python 3.11, so on 3.10 the
+`newton` extra installs nothing and those columns are left out. With Newton 1.8.0
+`xpbd` reads 2.12 on `twist-square` (1.86 in 1.9.0), 1.81 on `twist-disc` (1.51) and
+1.34 on `slide-and-twist` (1.23). On 3.10 pip also picks older MuJoCo and
+MuJoCo Warp (3.17.0: `twist-disc` and `slide-and-twist` differ by up to 0.02) and
+Drake (1.51.1: the same cells as above).
+
 ## Add a case or an engine
 
 This is meant to grow. See [CONTRIBUTING.md](CONTRIBUTING.md).

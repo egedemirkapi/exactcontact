@@ -15,7 +15,8 @@ dependencies = ["numpy"]
 mujoco = ["mujoco"]
 warp = ["mujoco-warp"]
 drake = ["drake"]
-newton = ["newton"]
+# 1.8.0, the last release for Python 3.10, reads differently (see README)
+newton = ["newton>=1.9; python_version >= '3.11'"]
 test = ["pytest", "ruff"]
 
 [tool.setuptools]
