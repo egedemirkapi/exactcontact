@@ -13,6 +13,7 @@ dependencies = ["numpy"]
 
 [project.optional-dependencies]
 mujoco = ["mujoco"]
+warp = ["mujoco-warp"]
 drake = ["drake"]
 test = ["pytest", "ruff"]
 

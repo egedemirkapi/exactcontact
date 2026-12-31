@@ -19,7 +19,7 @@ def main(names):
     if not runners:
         sys.exit("no engine installed: pip install mujoco and/or drake")
     found = []
-    for package in ("mujoco", "drake"):
+    for package in ("mujoco", "mujoco-warp", "drake"):
         try:
             found.append(f"{package} {version(package)}")
         except ImportError:

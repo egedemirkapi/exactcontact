@@ -4,7 +4,7 @@ from functools import partial
 import numpy as np
 import pytest
 
-from exactcontact import CASES, Scene, measure
+from exactcontact import CASES, Scene, measure, moved
 
 
 def ratio(case, simulate):
@@ -75,3 +75,22 @@ def test_drake_point_contact_push_depends_on_the_time_step(drake_engine, step, l
     default point contact barely moves it."""
     run = drake_engine.simulate(CASES["slide"].scene(3.0), "point", step=step)
     assert low < run.v[-1, 0] < high
+
+
+@pytest.fixture
+def warp_engine():
+    pytest.importorskip("mujoco_warp")
+    from exactcontact.engines import mujoco_warp
+    return mujoco_warp
+
+
+# two runs each side of the MuJoCo C value, because a full bisection takes a minute on CPU
+@pytest.mark.parametrize("setting,case,held,moves", [
+    ("default", "slide-diagonal", 0.69, 0.73),
+    ("default", "twist-square", 1.68, 1.74),
+    ("elliptic", "twist-square", 1.83, 1.89),
+])
+def test_mujoco_warp_breaks_away_where_mujoco_does(warp_engine, setting, case, held, moves):
+    for load, expected in [(held, False), (moves, True)]:
+        scene = CASES[case].scene(load)
+        assert moved(scene, warp_engine.simulate(scene, setting)) is expected

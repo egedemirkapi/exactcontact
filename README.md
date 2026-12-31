@@ -8,19 +8,20 @@ engine and setting is from it. Simulation only.
 
 ## Results
 
-`python -m exactcontact`, MuJoCo 4.2.0 and Drake 1.60.0, CPU, 1 ms steps.
+`python -m exactcontact`, MuJoCo 4.2.0, MuJoCo Warp 4.2.0 and Drake 1.60.0, all on
+CPU, 1 ms steps.
 Each cell is measured / exact, so **1.00 is exact**.
 
-| case | mujoco default | mujoco elliptic | drake point | drake hydroelastic | drake hydroelastic-fine |
-|---|---|---|---|---|---|
-| slide | 1.01 | 1.01 | **>3** | 1.01 | 1.01 |
-| slide-diagonal | **0.71** | 1.01 | **2.60** | 1.01 | 1.01 |
-| twist-square | **1.71** | **1.86** | **0.00** | **0.88** | 1.01 |
-| twist-disc | **1.33** | **1.51** | **0.00** | 1.01 | 1.01 |
-| slide-and-twist | 1.07 | **1.24** | **>3** | **0.88** | 0.99 |
-| tip | 1.00 | 0.98 | 0.97 | **0.81** | **0.83** |
-| roll | 1.00 | 1.00 | 1.00 | 0.95 | 0.95 |
-| coast | 1.00 | 1.00 | 1.00 | **0.81** | **0.81** |
+| case | mujoco default | mujoco elliptic | mujoco_warp default | mujoco_warp elliptic | drake point | drake hydroelastic | drake hydroelastic-fine |
+|---|---|---|---|---|---|---|---|
+| slide | 1.01 | 1.01 | 1.01 | 1.01 | **>3** | 1.01 | 1.01 |
+| slide-diagonal | **0.71** | 1.01 | **0.71** | 1.01 | **2.60** | 1.01 | 1.01 |
+| twist-square | **1.71** | **1.86** | **1.71** | **1.86** | **0.00** | **0.88** | 1.01 |
+| twist-disc | **1.33** | **1.51** | **1.33** | **1.51** | **0.00** | 1.01 | 1.01 |
+| slide-and-twist | 1.07 | **1.24** | 1.07 | **1.24** | **>3** | **0.88** | 0.99 |
+| tip | 1.00 | 0.98 | 1.00 | 0.98 | 0.97 | **0.81** | **0.83** |
+| roll | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.95 | 0.95 |
+| coast | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | **0.81** | **0.81** |
 
 For the first six cases the number is the largest load that leaves the body in
 place, over the exact limit. A load that holds perfectly reads 1.01 (1 % is the
@@ -28,6 +29,12 @@ tolerance for "moved"). `roll` is the speed of a ball once it rolls (exact: 5/7 
 the start). `coast` is the share of that speed kept 0.4 s later (exact: all).
 
 ## What the differences are
+
+**MuJoCo Warp** gives the same two-decimal number as MuJoCo in all 16 cells, with
+both settings. It is not a copy of the same computation: it works in float32 with
+its own collision and solver code, and the trajectories of a sliding box drift apart
+in its small bouncing. So what is said about MuJoCo below also showed up in the Warp
+port. We ran it on CPU only; on a GPU it may differ.
 
 **MuJoCo, twist.** A flat face touches at points on its rim, farther out than the
 average point of the face, so it resists twisting too much. More in
@@ -84,8 +91,8 @@ derivations are in [`reference.py`](exactcontact/reference.py).
 ## Run it
 
 ```bash
-pip install -e ".[mujoco,drake,test]"
-python -m exactcontact              # all cases, about 2 minutes on one CPU core
+pip install -e ".[mujoco,warp,drake,test]"
+python -m exactcontact              # all cases, 13 minutes here, mostly MuJoCo Warp
 python -m exactcontact twist-square # one case
 pytest
 ```
@@ -101,7 +108,7 @@ This is meant to grow. See [CONTRIBUTING.md](CONTRIBUTING.md).
 - An **engine** is one module with `simulate(scene, setting) -> Run`, in
   [`engines/`](exactcontact/engines).
 
-Wanted: MuJoCo Warp, Newton, PhysX, Genesis, Bullet; an incline; impacts; a box
+Wanted: Newton, PhysX, Genesis, Bullet; an incline; impacts; a box
 on two supports; a pinch grasp.
 
 A setting that reads badly here may be fine for your task, and an engine's author
