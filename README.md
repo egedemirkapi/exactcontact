@@ -49,7 +49,7 @@ in 2 s (`python experiments/point_contact.py`):
 
 | `lagged`, step | 2 ms | 1 ms | 0.5 ms | 0.25 ms | 0.1 ms |
 |---|---|---|---|---|---|
-| speed after 2 s, m/s | -0.01 | 0.04 | 1.8 | 15.8 | 17.4 |
+| speed after 2 s, m/s | 0.00 | 0.04 | 1.8 | 15.8 | 17.4 |
 | friction / normal force (mu = 0.5) | 1.50 | 1.50 | 1.38 | 0.62 | 0.53 |
 
 At 1 ms the single contact point moves by more than 1 cm in 65 % of the steps.
