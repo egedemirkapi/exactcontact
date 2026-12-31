@@ -12,10 +12,14 @@ def moved(scene, run):
     still accelerating it), or if it is moving fast (over 0.1 m/s).
     """
     half = len(run.t) // 2
-    dt = run.t[-1] - run.t[half]
+    third = half + (len(run.t) - half) // 2
+    early, late = slice(half, third), slice(third, None)
+    dt = run.t[late].mean() - run.t[early].mean()
+    # averages over a quarter each: one sample of a jittering body is noise.
     # only speeding up counts: a body still slowing from the ramp has not broken away
-    dv = np.linalg.norm(run.v[-1, :2]) - np.linalg.norm(run.v[half, :2])
-    dw = abs(run.w[-1, 2]) - abs(run.w[half, 2])
+    dv = (np.linalg.norm(run.v[late, :2].mean(axis=0))
+          - np.linalg.norm(run.v[early, :2].mean(axis=0)))
+    dw = abs(run.w[late, 2].mean()) - abs(run.w[early, 2].mean())
     force = np.linalg.norm(scene.force[:2])
     torque = abs(scene.torque[2])
     speed = np.linalg.norm(run.v[half:, :2], axis=1).mean()

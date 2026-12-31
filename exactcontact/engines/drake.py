@@ -91,8 +91,9 @@ def _shape(scene, fine):
     return Sphere(scene.size[0])
 
 
-def simulate(scene, setting="point", step=0.001, modulus=MODULUS, approximation=None):
-    """approximation: a DiscreteContactApproximation name; None keeps Drake's default."""
+def simulate(scene, setting="point", step=0.001, modulus=MODULUS, approximation=None, watch=None):
+    """approximation: a DiscreteContactApproximation name; None keeps Drake's default.
+    watch: called as watch(time, plant, plant_context) after each step."""
     if setting not in SETTINGS:
         raise ValueError(f"unknown setting {setting!r}")
     point = setting == "point"
@@ -139,6 +140,8 @@ def simulate(scene, setting="point", step=0.001, modulus=MODULUS, approximation=
     for i in range(n):
         apply((i + 1) * step)
         simulator.AdvanceTo((i + 1) * step)
+        if watch:
+            watch((i + 1) * step, plant, context)
         velocity = plant.EvalBodySpatialVelocityInWorld(context, body)
         rotation = plant.EvalBodyPoseInWorld(context, body).rotation().matrix()
         t[i], v[i], w[i] = (i + 1) * step, velocity.translational(), velocity.rotational()

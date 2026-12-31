@@ -13,11 +13,11 @@ Each cell is measured / exact, so **1.00 is exact**.
 
 | case | mujoco default | mujoco elliptic | drake point | drake hydroelastic | drake hydroelastic-fine |
 |---|---|---|---|---|---|
-| slide | 1.01 | 1.01 | 0.00 | 1.01 | 1.01 |
+| slide | 1.01 | 1.01 | **>3** | 1.01 | 1.01 |
 | slide-diagonal | **0.71** | 1.01 | **2.60** | 1.01 | 1.01 |
 | twist-square | **1.71** | **1.86** | **0.00** | **0.88** | 1.01 |
 | twist-disc | **1.33** | **1.51** | **0.00** | 1.01 | 1.01 |
-| slide-and-twist | 1.06 | **1.24** | **>3** | **0.88** | 0.99 |
+| slide-and-twist | 1.07 | **1.24** | **>3** | **0.88** | 0.99 |
 | tip | 1.00 | 0.98 | 0.97 | **0.81** | **0.83** |
 | roll | 1.00 | 1.00 | 1.00 | 0.95 | 0.95 |
 | coast | 1.00 | 1.00 | 1.00 | **0.81** | **0.81** |
@@ -43,11 +43,23 @@ so the box has 16 such polygons in all and the square face reads 12 % low. The `
 gives the same box as a finely divided `Mesh`.
 
 **Drake point contact.** One point cannot carry a flat face, so do not use it for
-this. It can also break the friction limit: under a box pushed at three times the
-limit, the default `lagged` approximation gives friction of 1.5 times the normal
-force with mu = 0.5, and `sap` gives 0.49
-(`python experiments/point_contact.py`). `lagged` bounds friction by the normal
-force of the previous step, which likely explains it; we have not traced it further.
+this. With the default `lagged` approximation and a 1 ms step it can also hold what
+should slide. A box pushed at three times its friction limit should reach 18 m/s
+in 2 s (`python experiments/point_contact.py`):
+
+| `lagged`, step | 2 ms | 1 ms | 0.5 ms | 0.25 ms | 0.1 ms |
+|---|---|---|---|---|---|
+| speed after 2 s, m/s | -0.01 | 0.04 | 1.8 | 15.8 | 17.4 |
+| friction / normal force (mu = 0.5) | 1.50 | 1.50 | 1.38 | 0.62 | 0.53 |
+
+At 1 ms the single contact point moves by more than 1 cm in 65 % of the steps.
+Drake's documentation of `DiscreteContactApproximation` says `lagged` has a weak
+coupling of friction that can matter during impacts and strong transients. That is
+the likely cause; we have not traced it further. At 1 ms `sap` and `similar` keep
+friction near 0.5, but the box tumbles, which a rigid flat box would not. This is
+why the table's `drake point` column is far from 1 on slides and twists, and no verdict on Drake:
+use hydroelastic contact for flat faces. The 0.00 in the twist rows is expected: one
+point has no lever arm, so nothing resists the torque.
 
 **Drake, tip, roll, coast.** These depend on how stiff the compliant floor is, and
 that is our choice (1e7 Pa). Fine mesh:
@@ -58,7 +70,7 @@ that is our choice (1e7 Pa). Fine mesh:
 | roll | 0.91 | 0.95 | 0.97 |
 | coast | 0.63 | 0.81 | 0.90 |
 
-The slide and twist cases move by at most 0.01 over that range, and so does every
+The slide and twist cases move by at most 0.02 over that range, and so does every
 number we reran with a 0.25 ms step (`python experiments/sensitivity.py`). A soft floor is a
 different physical thing from a rigid one, so these three are not errors of Drake.
 

@@ -27,6 +27,18 @@ def test_speeding_up_is_moved():
     assert moved(SCENE, run_with_speed(lambda t: 0.05 * t))
 
 
+def test_one_jittery_sample_is_not_speeding_up():
+    """A body resting on a single contact point jitters by a few mm/s."""
+    light = Scene("box", (0.05, 0.05, 0.025), force=(0.1, 0.0, 0.0))
+
+    def speed(t):
+        v = np.full(len(t), 0.001)
+        v[-1] = 0.006
+        return v
+
+    assert not moved(light, run_with_speed(speed))
+
+
 def rigid_block(scene):
     """A perfect Coulomb block on a level floor."""
     t = np.arange(1, 2001) * 0.001

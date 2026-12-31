@@ -67,3 +67,11 @@ def test_drake_square_twist_depends_on_the_box_mesh(drake_engine):
 def test_drake_refuses_an_unknown_setting(drake_engine):
     with pytest.raises(ValueError):
         drake_engine.simulate(CASES["slide"].scene(1.0), "hydro")
+
+
+@pytest.mark.parametrize("step,low,high", [(0.001, -0.1, 0.1), (0.0001, 17.0, 18.0)])
+def test_drake_point_contact_push_depends_on_the_time_step(drake_engine, step, low, high):
+    """Pushed at 3 times the limit a rigid box reaches 17.99 m/s. At 1 ms Drake's
+    default point contact barely moves it."""
+    run = drake_engine.simulate(CASES["slide"].scene(3.0), "point", step=step)
+    assert low < run.v[-1, 0] < high
