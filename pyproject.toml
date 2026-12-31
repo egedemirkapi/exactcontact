@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "exactcontact"
+version = "0.1.0"
+description = "Contact cases with exact answers, run on several physics engines"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = ["numpy"]
+
+[project.optional-dependencies]
+mujoco = ["mujoco"]
+drake = ["drake"]
+test = ["pytest", "ruff"]
+
+[tool.setuptools]
+packages = ["exactcontact", "exactcontact.engines"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
