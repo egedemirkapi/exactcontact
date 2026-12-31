@@ -36,6 +36,11 @@ its own collision and solver code, and the trajectories of a sliding box drift a
 in its small bouncing. So what is said about MuJoCo below also showed up in the Warp
 port. We ran it on CPU only; on a GPU it may differ.
 
+At other time steps (`python experiments/warp_steps.py 0.002 0.00025`) the two stay
+close. At 2 ms all 16 cells are within 0.003 of each other. At 0.25 ms they are
+within 0.015: the largest gap is slide-and-twist with the elliptic cone, 1.26 in
+MuJoCo and 1.24 in Warp, so there the two-decimal numbers are not all equal.
+
 **MuJoCo, twist.** A flat face touches at points on its rim, farther out than the
 average point of the face, so it resists twisting too much. More in
 [patchfriction](https://github.com/egedemirkapi/patchfriction).
