@@ -94,3 +94,51 @@ def test_mujoco_warp_breaks_away_where_mujoco_does(warp_engine, setting, case, h
     for load, expected in [(held, False), (moves, True)]:
         scene = CASES[case].scene(load)
         assert moved(scene, warp_engine.simulate(scene, setting)) is expected
+
+
+@pytest.fixture
+def newton_engine():
+    pytest.importorskip("newton")
+    from exactcontact.engines import newton
+    return newton
+
+
+def test_newton_gets_the_mass_inertia_and_friction_of_the_scene(newton_engine):
+    scene = CASES["twist-disc"].scene(1.0)
+    model = newton_engine.model(scene)
+    assert model.body_mass.numpy() == pytest.approx([scene.mass])
+    assert np.diag(model.body_inertia.numpy()[0]) == pytest.approx(scene.inertia)
+    assert model.shape_material_mu.numpy() == pytest.approx([scene.mu] * 2)
+
+
+# a box on four corner points: 1.85 in twist (corner radius / mean radius)
+@pytest.mark.parametrize("setting", ["xpbd", "semi_implicit"])
+@pytest.mark.parametrize("case,held,moves", [
+    ("slide-diagonal", 0.98, 1.04),
+    ("twist-square", 1.82, 1.90),
+])
+def test_newton_breakaway(newton_engine, setting, case, held, moves):
+    for load, expected in [(held, False), (moves, True)]:
+        scene = CASES[case].scene(load)
+        assert moved(scene, newton_engine.simulate(scene, setting)) is expected
+
+
+@pytest.mark.parametrize("kd,tumbles", [(100.0, True), (30.0, False)])
+def test_newton_semi_implicit_at_2_ms_needs_less_contact_damping(newton_engine, monkeypatch,
+                                                                 kd, tumbles):
+    """At 5 % of the friction limit a box must stay put. With the default kd it flips."""
+    original = newton_engine.newton.ModelBuilder
+
+    def builder(**kwargs):
+        made = original(**kwargs)
+        made.default_shape_cfg.kd = kd
+        return made
+
+    monkeypatch.setattr(newton_engine.newton, "ModelBuilder", builder)
+    run = newton_engine.simulate(CASES["slide"].scene(0.05), "semi_implicit", step=0.002)
+    assert bool(run.tilt.max() > 1.0) is tumbles
+
+
+def test_newton_refuses_an_unknown_setting(newton_engine):
+    with pytest.raises(ValueError):
+        newton_engine.simulate(CASES["slide"].scene(1.0), "vbd")

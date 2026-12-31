@@ -8,20 +8,20 @@ engine and setting is from it. Simulation only.
 
 ## Results
 
-`python -m exactcontact`, MuJoCo 4.2.0, MuJoCo Warp 4.2.0 and Drake 1.60.0, all on
-CPU, 1 ms steps.
+`python -m exactcontact`, MuJoCo 4.2.0, MuJoCo Warp 4.2.0, Drake 1.60.0 and
+Newton 1.9.0, all on CPU, 1 ms steps.
 Each cell is measured / exact, so **1.00 is exact**.
 
-| case | mujoco default | mujoco elliptic | mujoco_warp default | mujoco_warp elliptic | drake point | drake hydroelastic | drake hydroelastic-fine |
-|---|---|---|---|---|---|---|---|
-| slide | 1.01 | 1.01 | 1.01 | 1.01 | **>3** | 1.01 | 1.01 |
-| slide-diagonal | **0.71** | 1.01 | **0.71** | 1.01 | **2.60** | 1.01 | 1.01 |
-| twist-square | **1.71** | **1.86** | **1.71** | **1.86** | **0.00** | **0.88** | 1.01 |
-| twist-disc | **1.33** | **1.51** | **1.33** | **1.51** | **0.00** | 1.01 | 1.01 |
-| slide-and-twist | 1.07 | **1.24** | 1.07 | **1.24** | **>3** | **0.88** | 0.99 |
-| tip | 1.00 | 0.98 | 1.00 | 0.98 | 0.97 | **0.81** | **0.83** |
-| roll | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.95 | 0.95 |
-| coast | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | **0.81** | **0.81** |
+| case | mujoco default | mujoco elliptic | mujoco_warp default | mujoco_warp elliptic | drake point | drake hydroelastic | drake hydroelastic-fine | newton xpbd | newton semi_implicit |
+|---|---|---|---|---|---|---|---|---|---|
+| slide | 1.01 | 1.01 | 1.01 | 1.01 | **>3** | 1.01 | 1.01 | 1.01 | 1.01 |
+| slide-diagonal | **0.71** | 1.01 | **0.71** | 1.01 | **2.60** | 1.01 | 1.01 | 1.01 | 1.01 |
+| twist-square | **1.71** | **1.86** | **1.71** | **1.86** | **0.00** | **0.88** | 1.01 | **1.86** | **1.86** |
+| twist-disc | **1.33** | **1.51** | **1.33** | **1.51** | **0.00** | 1.01 | 1.01 | **1.51** | **1.51** |
+| slide-and-twist | 1.07 | **1.24** | 1.07 | **1.24** | **>3** | **0.88** | 0.99 | **1.23** | **1.23** |
+| tip | 1.00 | 0.98 | 1.00 | 0.98 | 0.97 | **0.81** | **0.83** | 1.00 | **0.92** |
+| roll | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.95 | 0.95 | 1.00 | 1.00 |
+| coast | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | **0.81** | **0.81** | 1.00 | 1.00 |
 
 For the first six cases the number is the largest load that leaves the body in
 place, over the exact limit. A load that holds perfectly reads 1.01 (1 % is the
@@ -47,6 +47,26 @@ average point of the face, so it resists twisting too much. More in
 
 **MuJoCo default, 45 degrees.** The pyramidal cone is weaker between its axes,
 by 1/sqrt(2).
+
+**Newton, twist.** `xpbd` and `semi_implicit` are Newton's own rigid body solvers,
+with default parameters and contacts from its collision pipeline. They get four
+contact points at the corners of the square and three on the rim of the disc, and
+read what friction at those points gives: 1.85 and 1.5. Momentum balance on a
+spinning box agrees. Newton's other solvers (MuJoCo, VBD, Kamino) are not run here.
+
+**Newton `semi_implicit`, time step.** With the default contact damping (`kd` 100)
+a box pushed at 5 % of its friction limit stays put at steps up to 1.4 ms, and at
+1.5 ms it flips over. At 2 ms the slide and twist cases read 0.00. With `kd` 30
+they read normally again at 2 ms. `xpbd` reads the same at 0.25, 1 and 2 ms, to within 0.02.
+
+**Newton `semi_implicit`, disc with a stiffer contact.** With `ke` 10 times the
+default, `twist-disc` reads 1.14 instead of 1.51. It is not a clean breakaway:
+above the exact limit the disc turns slowly and unevenly while bouncing, which
+trips the "still speeding up" test, and at 1.45 times the limit it tips over. With
+the default `ke` it also turns there, about 1 cm/s at the rim, under the 0.1 m/s
+that counts as moving. The
+other seven cases move by at most 0.07 (`python experiments/newton_sensitivity.py`
+prints all variants).
 
 **Drake hydroelastic, square face.** Drake puts one friction point on each polygon
 of the contact surface. It does not subdivide a `Box`, whatever `resolution_hint`
@@ -96,8 +116,8 @@ derivations are in [`reference.py`](exactcontact/reference.py).
 ## Run it
 
 ```bash
-pip install -e ".[mujoco,warp,drake,test]"
-python -m exactcontact              # all cases, 13 minutes here, mostly MuJoCo Warp
+pip install -e ".[mujoco,warp,drake,newton,test]"
+python -m exactcontact              # all cases, about 20 minutes here, mostly MuJoCo Warp
 python -m exactcontact twist-square # one case
 pytest
 ```
@@ -113,7 +133,7 @@ This is meant to grow. See [CONTRIBUTING.md](CONTRIBUTING.md).
 - An **engine** is one module with `simulate(scene, setting) -> Run`, in
   [`engines/`](exactcontact/engines).
 
-Wanted: Newton, PhysX, Genesis, Bullet; an incline; impacts; a box
+Wanted: PhysX, Genesis, Bullet, Newton's other solvers; an incline; impacts; a box
 on two supports; a pinch grasp.
 
 A setting that reads badly here may be fine for your task, and an engine's author

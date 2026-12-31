@@ -15,6 +15,7 @@ dependencies = ["numpy"]
 mujoco = ["mujoco"]
 warp = ["mujoco-warp"]
 drake = ["drake"]
+newton = ["newton"]
 test = ["pytest", "ruff"]
 
 [tool.setuptools]

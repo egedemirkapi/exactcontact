@@ -5,7 +5,7 @@ To add an engine, write such a module and list it in NAMES.
 from functools import partial
 from importlib import import_module
 
-NAMES = ("mujoco", "mujoco_warp", "drake")
+NAMES = ("mujoco", "mujoco_warp", "drake", "newton")
 
 
 def load(name):
@@ -18,7 +18,7 @@ def available():
         try:
             module = load(name)
         except ModuleNotFoundError as error:
-            if error.name not in ("mujoco", "mujoco_warp", "warp", "pydrake"):
+            if error.name not in ("mujoco", "mujoco_warp", "warp", "pydrake", "newton"):
                 raise
             continue
         for setting in module.SETTINGS:
