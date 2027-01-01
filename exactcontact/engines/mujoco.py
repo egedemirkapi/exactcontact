@@ -28,9 +28,11 @@ def model(scene, setting, step=0.001):
     </mujoco>""")
 
 
-def simulate(scene, setting="default", step=0.001):
+def simulate(scene, setting="default", step=0.001, yaw=0.0):
+    """yaw: turns the body about the vertical at the start, rad."""
     m = model(scene, setting, step)
     d = mujoco.MjData(m)
+    d.qpos[3:7] = [np.cos(yaw / 2), 0.0, 0.0, np.sin(yaw / 2)]
     d.qvel[:3] = scene.velocity
     n = round(scene.duration / m.opt.timestep)
     t, v, w, tilt = np.empty(n), np.empty((n, 3)), np.empty((n, 3)), np.empty(n)

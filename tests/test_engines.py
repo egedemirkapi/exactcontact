@@ -177,3 +177,32 @@ def test_mujoco_twist_is_exact_with_the_rim_at_the_mean_radius_and_tips_early(tw
     narrower = reference.mean_radius("box", (0.05, 0.05)) / (np.sqrt(2) * 0.05)
     default = twist_settings["simulate"](twist_settings["rim_at_mean_radius"], "default")
     assert ratio("tip", default) == pytest.approx(narrower, abs=0.02)
+
+
+@pytest.fixture(scope="module")
+def twist_yaw():
+    pytest.importorskip("mujoco")
+    return runpy.run_path(str(Path(__file__).parents[1] / "experiments" / "twist_yaw.py"))
+
+
+def test_mujoco_default_twist_depends_on_how_the_block_faces(mujoco_engine, twist_yaw):
+    def held(setting, degrees):
+        return ratio("twist-square", partial(mujoco_engine.simulate, setting=setting,
+                                             yaw=np.radians(degrees)))
+
+    assert held("default", 45) == pytest.approx(twist_yaw["corner_limit"](np.pi / 4), abs=0.02)
+    assert held("default", 45) - held("default", 0) > 0.1
+    assert held("elliptic", 45) == pytest.approx(held("elliptic", 0), abs=0.01)
+
+
+def test_mujoco_default_square_turns_once_the_load_passes_the_corner_limit(
+        mujoco_engine, twist_yaw):
+    limit = twist_yaw["corner_limit"](0.0)
+    assert limit == pytest.approx(1.307, abs=0.001)
+
+    def turned(load):
+        return twist_yaw["turned"](mujoco_engine.simulate(
+            CASES["twist-square"].scene(load), "default"))
+
+    assert turned(limit - 0.03) < 3
+    assert turned(limit + 0.09) > 10

@@ -60,6 +60,30 @@ MuJoCo and 1.24 in Warp, so there the two-decimal numbers are not all equal.
 average point of the face, so it resists twisting too much. More in
 [patchfriction](https://github.com/egedemirkapi/patchfriction).
 
+**MuJoCo, twist, default cone: the number depends on how the block faces.** The
+pyramidal cone is stronger along its axes than between them, and the corners of a
+twisted square can use that. Turned by an angle `a` from the world axes, four evenly loaded
+corners can hold 1.31 (cos `a` + sin `a`) times the exact torque: 1.31 as the table's
+block starts, 1.85 at 45 degrees. So the block does not stay still at 1.71. It turns
+into a direction that holds more, and counts as held there at the end of the 2 s run
+(`python experiments/twist_yaw.py`, a few seconds):
+
+| largest twist held, square | 0 deg | 15 deg | 30 deg | 45 deg |
+|---|---|---|---|---|
+| default | 1.71 | 1.79 | 1.83 | 1.84 |
+| elliptic | 1.86 | 1.86 | 1.86 | 1.86 |
+
+| default, starting at 0 deg: load / exact | 1.28 | 1.40 | 1.60 |
+|---|---|---|---|
+| angle turned after 2 s, deg | 2 | 17 | 37 |
+
+(The 2 degrees at 1.28 are the slow creep that a held block also shows at other
+angles.) Read the 1.71 in the table as "at this orientation, this load ramp and this
+run length": the block gets there with some speed and turns past the angle where it
+would balance. With a 4 s ramp and an 8 s run the same case reads 1.82.
+The elliptic cone, and the disc in either cone, did not change with the angle. MuJoCo
+Warp read the same at 0 and 45 degrees with both cones.
+
 No option we tried removes this (`python experiments/twist_settings.py`, about half a
 minute): noslip, 1000 solver iterations, the CG and PGS solvers, `impratio` 100, other
 integrators and stiffer contact leave the square at 1.71 / 1.86 and the disc within
