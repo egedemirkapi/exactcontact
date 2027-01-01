@@ -2,7 +2,7 @@
 
 Contact problems with exact answers, run on more than one physics engine.
 
-A block is pushed, a face is twisted, a ball starts to roll. Rigid bodies with
+A block is pushed, a face is twisted, a ball starts to roll, a gripper holds a block. Rigid bodies with
 Coulomb friction give each of these a known answer. This measures how far each
 engine and setting is from it. Simulation only.
 
@@ -37,22 +37,92 @@ Each cell is measured / exact, so **1.00 is exact**.
 | tip | 1.00 | 0.98 | 1.00 | 0.98 | 0.97 | **0.81** | **0.83** | 1.00 | **0.92** |
 | roll | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.95 | 0.95 | 1.00 | 1.00 |
 | coast | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | **0.81** | **0.81** | 1.00 | 1.00 |
+| grip-creep, mm/s | **18.50** | 0.75 | **18.50** | 0.75 | failed | 0.06 | 0.06 | **182.12** | failed |
 
 For the first six cases the number is the largest load that leaves the body in
 place, over the exact limit. A load that holds perfectly reads 1.01 (1 % is the
 tolerance for "moved"). `roll` is the speed of a ball once it rolls (exact: 5/7 of
 the start). `coast` is the share of that speed kept 0.4 s later (exact: all).
 
+`grip-creep` is different: a 50 g block held between two jaws at 10 N each, pulled
+with 5 N, half of what Coulomb friction can hold. A rigid block does not move, so
+the exact creep is 0.00, and the cell is the measured creep in **mm/s**.
+
 ## What the differences are
 
-**MuJoCo Warp** gives the same two-decimal number as MuJoCo in all 16 cells, with
+**Grip.** Soft or iterative contact lets a held block slide slowly, far below the
+friction limit (`python experiments/grip_creep.py`, creep in mm/s at half the limit):
+
+| setting | 2 N | 10 N | 40 N |
+|---|---|---|---|
+| mujoco default | 4.4 | 18.5 | 44 |
+| mujoco default, noslip 5 | 0.28 | 0.00 | -0.01 |
+| mujoco elliptic (impratio 10) | 0.25 | 0.75 | 3.0 |
+| drake hydroelastic | 0.06 | 0.06 | 0.07 |
+| drake hydroelastic, stiction tolerance 1e-3 m/s | 0.58 | 0.58 | 0.57 |
+| newton xpbd, 2 iterations (default) | 35 | 182 | failed |
+| newton xpbd, 10 iterations | 6.1 | 30 | 141 |
+| newton xpbd, 50 iterations | 0.76 | 3.8 | 15 |
+| newton xpbd, 50 iterations, no contact weighting | 0.96 | 4.8 | 20 |
+
+MuJoCo's slip is known and documented
+([Preventing slip](https://mujoco.readthedocs.io/en/stable/modeling.html#preventing-slip)):
+elliptic cones, a larger `impratio` and `noslip_iterations` reduce it, as above.
+Without noslip it did not change with a 4 times smaller time step, so a finer
+step is no remedy.
+
+**Newton `xpbd` grips with half the friction by default.** In this scene the two
+jaws together never give more than half of what Coulomb friction allows: 5 N of 10.
+Pulled harder, the block is lost, also with 200 iterations (tried at 10 N). The pull in
+the table is exactly that half, so the creep there is the edge of a slide, and more
+iterations or a smaller step only make the edge sharper. The cap goes away with
+`SolverXPBD(..., rigid_contact_con_weighting=False)`. That option, on by default,
+divides a body's contact correction by its number of contacts. With it off and 50
+iterations the block stays between the jaws at 0.9 of the limit (1 mm/s at 10 N), and
+pulled past the limit the friction is 10.00 N. Do not only turn it off: with the default
+2 iterations the block then hops.
+
+Why half: each contact's friction is limited by `mu` times that contact's normal
+correction, and each body's sum of corrections is divided by its number of contacts. The
+upper jaw has 4 contacts and must get the full press, so each of them carries all of it.
+The block has 8, so the same corrections count half for it. That predicts a share of
+`k / (k + 4)` for a jaw with `k` contacts over a floor with 4, and other jaws follow it
+(`python experiments/friction_cap.py`, also the same on Newton `7b18fb9`):
+
+| jaw | 1 ball | 2 balls | 3 balls | flat | 8 balls |
+|---|---|---|---|---|---|
+| friction / (2 mu N), measured | 0.20 | 0.33 | 0.42 | 0.51 | 0.68 |
+| k / (k + 4) | 0.20 | 0.33 | 0.43 | 0.50 | 0.67 |
+
+So one ball contact on one side and a flat face on the other keeps a fifth of the friction
+in this scene. We have not tested two free jaws, stacks or meshes.
+
+Drake's creep is its friction regularisation and can be predicted. With stiction
+tolerance `v_s` (default in 1.60.0: 1e-4 m/s) friction reaches the share
+`x / sqrt(1 + x^2)` of its limit at slip speed `x v_s`, so a share `r` of the limit
+means a creep of `v_s r / sqrt(1 - r^2)`: 0.058 mm/s at half the limit. At 10 N the
+measured values are within 0.5 % of it from 0.1 to 0.9 of the limit. A harder grip or
+a smaller tolerance needs a smaller time step to get there. At 1 ms, 40 N reads 0.069;
+0.5 ms brings it back to 0.057. Lower the creep with `set_stiction_tolerance`, and check
+the step when you do: at 1e-5 m/s (formula: 0.006 mm/s) 1 ms gives 0.018 at 10 N and
+0.064 at 40 N, and the formula holds again at 0.25 ms and 0.0625 ms.
+
+`failed` means the block is not steady between the jaws (it hops or is thrown
+out), so no creep number is given. That happens with Newton `semi_implicit` with
+default contact parameters (1 and 0.25 ms), `xpbd` at 40 N with 2 iterations and
+1 ms, and Drake point contact (every force and step in that script but 2 N at 0.25 ms). MuJoCo Warp gives MuJoCo's numbers without
+noslip. The jaws are flat, rigid and can only move straight, and the pull goes
+through the centre, so no real gripper is this simple. A creep of 18 mm/s is
+still enough to lose an object in a few seconds.
+
+**MuJoCo Warp** gives the same two-decimal number as MuJoCo in all 18 cells, with
 both settings. It is not a copy of the same computation: it works in float32 with
 its own collision and solver code, and the trajectories of a sliding box drift apart
 in its small bouncing. So what is said about MuJoCo below also showed up in the Warp
 port. We ran it on CPU only; on a GPU it may differ.
 
 At other time steps (`python experiments/warp_steps.py 0.002 0.00025`) the two stay
-close. At 2 ms all 16 cells are within 0.003 of each other. At 0.25 ms they are
+close. At 2 ms all 18 cells are within 0.003 of each other. At 0.25 ms they are
 within 0.015: the largest gap is slide-and-twist with the elliptic cone, 1.26 in
 MuJoCo and 1.24 in Warp, so there the two-decimal numbers are not all equal.
 
@@ -118,7 +188,8 @@ spinning box agrees. Newton's other solvers (MuJoCo, VBD, Kamino) are not run he
 **Newton `semi_implicit`, time step.** With the default contact damping (`kd` 100)
 a box pushed at 5 % of its friction limit stays put at steps up to 1.4 ms, and at
 1.5 ms it flips over. At 2 ms the slide and twist cases read 0.00. With `kd` 30
-they read normally again at 2 ms. `xpbd` reads the same at 0.25, 1 and 2 ms, to within 0.02.
+they read normally again at 2 ms. `xpbd` reads the same at 0.25, 1 and 2 ms, to within 0.02,
+except in `grip-creep` (see the table above).
 
 **Newton `semi_implicit`, disc with a stiffer contact.** With `ke` 10 times the
 default, `twist-disc` reads 1.14 instead of 1.51. It is not a clean breakaway:
@@ -170,7 +241,8 @@ different physical thing from a rigid one, so these three are not errors of Drak
 ## What the exact answers assume
 
 Rigid body, Coulomb friction with one coefficient, level floor, load applied
-slowly. **A flat face has uniform pressure**, as on a bed of independent springs.
+slowly. In `grip-creep` there is no gravity: the floor is one jaw, and the load
+stands for whatever pulls on the block. **A flat face has uniform pressure**, as on a bed of independent springs.
 A hollow or curved real face does not, and then another number is right. The
 derivations are in [`reference.py`](exactcontact/reference.py).
 
@@ -178,7 +250,7 @@ derivations are in [`reference.py`](exactcontact/reference.py).
 
 ```bash
 pip install -e ".[mujoco,warp,drake,newton,test]"
-python -m exactcontact              # all cases, about 20 minutes here, mostly MuJoCo Warp
+python -m exactcontact              # all cases, about 25 minutes here, mostly MuJoCo Warp
 python -m exactcontact twist-square # one case
 pytest
 ```
@@ -202,7 +274,7 @@ This is meant to grow. See [CONTRIBUTING.md](CONTRIBUTING.md).
   [`engines/`](exactcontact/engines).
 
 Wanted: PhysX, Genesis, Bullet, Newton's other solvers; an incline; impacts; a box
-on two supports; a pinch grasp.
+on two supports; a pinch grasp with the weight off centre.
 
 A setting that reads badly here may be fine for your task, and an engine's author
 may know a better setting. Pull requests that add one are welcome.

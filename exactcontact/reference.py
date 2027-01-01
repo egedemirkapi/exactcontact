@@ -60,6 +60,14 @@ def load_limit(shape, size, force, torque):
     return power(best)
 
 
+def grip_limit(mu, squeeze):
+    """Largest pull a flat body gripped between two jaws holds: each face gives mu N.
+
+    Below it a rigid Coulomb body does not move at all.
+    """
+    return 2 * mu * squeeze
+
+
 def rolling_speed_ratio(shape):
     """Final speed / initial speed of a body set sliding without spin, once it rolls."""
     if shape != "sphere":

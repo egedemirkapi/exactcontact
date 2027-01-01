@@ -41,3 +41,7 @@ def test_load_limit_against_every_motion():
         if work > 0:
             power = np.hypot(vx - w * points[:, 1], vy + w * points[:, 0]).mean()
             assert power / work >= limit - 1e-6
+
+
+def test_two_jaws_hold_twice_what_one_face_does():
+    assert reference.grip_limit(0.5, 10.0) == pytest.approx(10.0)

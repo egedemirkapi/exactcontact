@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from exactcontact import CASES, Scene, measure, moved, reference
+from exactcontact.scene import JAW_HALF
 
 
 def ratio(case, simulate):
@@ -206,3 +207,115 @@ def test_mujoco_default_square_turns_once_the_load_passes_the_corner_limit(
 
     assert turned(limit - 0.03) < 3
     assert turned(limit + 0.09) > 10
+
+
+# exact answer 0: a rigid block pulled with half of what the two jaws can hold stays
+@pytest.mark.parametrize("setting,creep", [("default", 18.5), ("elliptic", 0.75)])
+def test_mujoco_gripped_block_creeps(mujoco_engine, setting, creep):
+    simulate = partial(mujoco_engine.simulate, setting=setting)
+    assert measure(CASES["grip-creep"], simulate) == pytest.approx(creep, rel=0.03)
+
+
+def test_warp_gripped_block_creeps_like_mujoco(warp_engine):
+    assert measure(CASES["grip-creep"], warp_engine.simulate) == pytest.approx(18.5, rel=0.03)
+
+
+def test_drake_hydroelastic_holds_a_gripped_block(drake_engine):
+    simulate = partial(drake_engine.simulate, setting="hydroelastic")
+    assert 0 <= measure(CASES["grip-creep"], simulate) < 0.1
+
+
+@pytest.mark.parametrize("share,tolerance", [(0.5, 1e-4), (0.9, 1e-4), (0.5, 1e-3)])
+def test_drake_grip_creep_is_its_stiction_regularisation(drake_engine, share, tolerance):
+    base = CASES["grip-creep"].scene()
+    pull = share * reference.grip_limit(base.mu, base.squeeze)
+    scene = Scene("box", base.size, mass=base.mass, force=(pull, 0.0, 0.0), squeeze=base.squeeze)
+    run = drake_engine.simulate(scene, "hydroelastic", stiction_tolerance=tolerance)
+    expected = 1000 * tolerance * share / np.sqrt(1 - share**2)
+    assert CASES["grip-creep"].value(scene, run) == pytest.approx(expected, rel=0.01)
+
+
+def test_drake_small_stiction_tolerance_needs_a_small_time_step(drake_engine):
+    case = CASES["grip-creep"]
+    simulate = partial(drake_engine.simulate, setting="hydroelastic", stiction_tolerance=1e-5)
+    expected = 1000 * 1e-5 * 0.5 / np.sqrt(0.75)
+    assert measure(case, partial(simulate, step=0.001)) > 2 * expected
+    assert measure(case, partial(simulate, step=0.00025)) == pytest.approx(expected, rel=0.01)
+
+
+def test_newton_xpbd_grip_creep_shrinks_with_iterations(newton_engine):
+    case = CASES["grip-creep"]
+    default = measure(case, newton_engine.simulate)
+    more = measure(case, partial(newton_engine.simulate, iterations=50))
+    assert default == pytest.approx(182, rel=0.05)
+    assert more < default / 20
+
+
+# 6 N is well inside the 10 N Coulomb limit; 12 N is past it, so friction reads the limit
+@pytest.mark.parametrize("weighting,share,expected", [
+    (True, 0.6, 5.0), (False, 1.2, 10.0)])
+def test_newton_xpbd_contact_weighting_halves_grip_friction(newton_engine, weighting, share,
+                                                             expected):
+    base = CASES["grip-creep"].scene()
+    pull = share * reference.grip_limit(base.mu, base.squeeze)
+    scene = Scene("box", base.size, mass=base.mass, force=(pull, 0.0, 0.0),
+                  squeeze=base.squeeze, duration=0.6)
+    run = newton_engine.simulate(scene, iterations=50, rigid_contact_con_weighting=weighting)
+    assert run.v[:, 0].sum() * (run.t[1] - run.t[0]) < JAW_HALF[0]    # still between the jaws
+    late = run.t > 2 * scene.ramp
+    friction = pull - scene.mass * np.polyfit(run.t[late], run.v[late, 0], 1)[0]
+    assert friction == pytest.approx(expected, rel=0.02)
+
+
+def test_newton_xpbd_without_contact_weighting_holds_past_half(newton_engine):
+    base = CASES["grip-creep"].scene()
+    pull = 0.9 * reference.grip_limit(base.mu, base.squeeze)
+    scene = Scene("box", base.size, mass=base.mass, force=(pull, 0.0, 0.0), squeeze=base.squeeze)
+    run = newton_engine.simulate(scene, iterations=50, rigid_contact_con_weighting=False)
+    assert abs(CASES["grip-creep"].value(scene, run)) < 2
+
+
+# weighted: the share of friction is jaw contacts / box contacts; unweighted: all of it
+@pytest.mark.parametrize("balls,weighting,expected", [
+    (1, True, 1 / 5), (2, True, 2 / 6), (0, True, 4 / 8), (1, False, 1.0)])
+def test_newton_xpbd_friction_share_follows_contact_counts(newton_engine, balls, weighting,
+                                                           expected):
+    script = Path(__file__).resolve().parents[1] / "experiments" / "friction_cap.py"
+    share = runpy.run_path(str(script))["share"]
+    assert share(balls, weighting=weighting) == pytest.approx(expected, abs=0.015)
+
+
+@pytest.mark.parametrize("engine", ["drake_engine", "newton_engine"])
+def test_a_hopping_grip_is_not_given_a_number(request, engine):
+    module = request.getfixturevalue(engine)
+    setting = "point" if engine == "drake_engine" else "semi_implicit"
+    with pytest.raises(RuntimeError, match="not steady"):
+        measure(CASES["grip-creep"], partial(module.simulate, setting=setting))
+
+
+@pytest.mark.parametrize("setting", ["default", "elliptic"])
+def test_mujoco_jaws_together_give_the_coulomb_friction(mujoco_engine, setting):
+    """Pulled past the limit, the block accelerates by what the friction does not take up."""
+    base = CASES["grip-creep"].scene()
+    limit = reference.grip_limit(base.mu, base.squeeze)
+    scene = Scene("box", base.size, mass=base.mass, force=(1.2 * limit, 0.0, 0.0),
+                  squeeze=base.squeeze, duration=0.6)
+    run = mujoco_engine.simulate(scene, setting)
+    assert run.v[:, 0].sum() * (run.t[1] - run.t[0]) < JAW_HALF[0]    # still between the jaws
+    late = run.t > 2 * scene.ramp                                     # loads are at full
+    friction = 1.2 * limit - scene.mass * np.polyfit(run.t[late], run.v[late, 0], 1)[0]
+    assert friction == pytest.approx(limit, rel=0.02)
+
+
+def test_a_grip_replaces_gravity_and_comes_before_the_load():
+    scene = CASES["grip-creep"].scene()
+    assert scene.gravity == 0.0
+    assert scene.squeeze_at(scene.ramp) == scene.squeeze
+    assert scene.load_at(scene.ramp)[0] == [0.0, 0.0, 0.0]
+
+
+@pytest.mark.parametrize("name,setting", [("mujoco", "default"), ("drake", "hydroelastic"),
+                                          ("newton", "xpbd")])
+def test_gripped_block_stays_level(request, name, setting):
+    module = request.getfixturevalue(f"{name}_engine")
+    assert module.simulate(CASES["grip-creep"].scene(), setting).tilt.max() < 0.01

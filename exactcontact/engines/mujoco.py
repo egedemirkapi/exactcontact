@@ -2,7 +2,7 @@
 import mujoco
 import numpy as np
 
-from ..scene import G, Run
+from ..scene import JAW_HALF, JAW_MASS, Run
 
 SETTINGS = {
     "default": 'cone="pyramidal"',
@@ -14,9 +14,16 @@ def model(scene, setting, step=0.001):
     size = " ".join(map(str, scene.size))
     inertia = " ".join(map(str, scene.inertia))
     friction = f"{scene.mu} 0.005 0.0001"
+    jaw = ""
+    if scene.squeeze:
+        jaw = f"""<body pos="0 0 {2 * scene.half_height + JAW_HALF[2]}">
+          <joint type="slide" axis="0 0 1"/>
+          <geom type="box" size="{" ".join(map(str, JAW_HALF))}" mass="{JAW_MASS}"
+                friction="{friction}"/>
+        </body>"""
     return mujoco.MjModel.from_xml_string(f"""
     <mujoco>
-      <option timestep="{step}" gravity="0 0 -{G}" {SETTINGS[setting]}/>
+      <option timestep="{step}" gravity="0 0 {-scene.gravity}" {SETTINGS[setting]}/>
       <worldbody>
         <geom type="plane" size="5 5 .1" friction="{friction}"/>
         <body pos="0 0 {scene.half_height}">
@@ -24,13 +31,17 @@ def model(scene, setting, step=0.001):
           <inertial pos="0 0 0" mass="{scene.mass}" diaginertia="{inertia}"/>
           <geom type="{scene.shape}" size="{size}" friction="{friction}"/>
         </body>
+        {jaw}
       </worldbody>
     </mujoco>""")
 
 
-def simulate(scene, setting="default", step=0.001, yaw=0.0):
-    """yaw: turns the body about the vertical at the start, rad."""
+def simulate(scene, setting="default", step=0.001, noslip=0, yaw=0.0):
+    """noslip: iterations of MuJoCo's extra pass against slip; 0, the default, is off.
+    yaw: turns the body about the vertical at the start, rad."""
     m = model(scene, setting, step)
+    if noslip:
+        m.opt.noslip_iterations = noslip
     d = mujoco.MjData(m)
     d.qpos[3:7] = [np.cos(yaw / 2), 0.0, 0.0, np.sin(yaw / 2)]
     d.qvel[:3] = scene.velocity
@@ -39,6 +50,8 @@ def simulate(scene, setting="default", step=0.001, yaw=0.0):
     for i in range(n):
         force, torque = scene.load_at((i + 1) * m.opt.timestep)
         d.xfrc_applied[1] = [*force, *torque]
+        if scene.squeeze:
+            d.qfrc_applied[6] = -scene.squeeze_at((i + 1) * m.opt.timestep)
         mujoco.mj_step(m, d)
         rotation = np.empty(9)
         mujoco.mju_quat2Mat(rotation, d.qpos[3:7])

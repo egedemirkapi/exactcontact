@@ -24,12 +24,15 @@ def simulate(scene, setting="default", step=0.001):
         d = mujoco_warp.put_data(host, start, nworld=1)
         # on CPU these are views of the arrays the solver reads and writes
         xfrc, qpos, qvel = d.xfrc_applied.numpy(), d.qpos.numpy(), d.qvel.numpy()
+        qfrc = d.qfrc_applied.numpy()
         overflow = d.overflow.numpy()
         n = round(scene.duration / step)
         t, v, w, tilt = np.empty(n), np.empty((n, 3)), np.empty((n, 3)), np.empty(n)
         for i in range(n):
             force, torque = scene.load_at((i + 1) * step)
             xfrc[0, 1] = [*force, *torque]
+            if scene.squeeze:
+                qfrc[0, 6] = -scene.squeeze_at((i + 1) * step)
             mujoco_warp.step(m, d)
             quat = qpos[0, 3:7].astype(float)
             rotation = np.empty(9)

@@ -1,7 +1,7 @@
 """Do MuJoCo and MuJoCo Warp still agree at another time step?
 
 Usage: python experiments/warp_steps.py STEP [STEP ...]   (seconds, e.g. 0.002 0.00025)
-Every case and setting on both engines. On CPU, 0.25 ms takes over an hour.
+Every case and setting on both engines (grip-creep, whose exact answer is 0, in mm/s). On CPU, 0.25 ms takes over an hour.
 """
 import sys
 from functools import partial
@@ -12,7 +12,7 @@ from exactcontact.engines import mujoco, mujoco_warp
 
 def ratio(case, engine, setting, step):
     try:
-        return measure(case, partial(engine.simulate, setting=setting, step=step)) / case.exact
+        return measure(case, partial(engine.simulate, setting=setting, step=step)) / (case.exact or 1)
     except RuntimeError:
         return float("nan")  # diverged or warned: shows as nan, never as agreement
 

@@ -8,7 +8,8 @@ In `exactcontact/cases.py`, add a function that returns a `Case` and list it in
 - `kind="hold"`: `scene(ratio)` builds the body with `ratio` times the exact limit
   load. The exact answer is 1.
 - `kind="value"`: `scene()` builds it, `value(scene, run)` reads one number, and
-  `exact` is what it should be.
+  `exact` is what it should be. If `exact` is 0 the table shows the value itself,
+  so say its unit in the README.
 
 The exact answer goes in `reference.py` with its derivation or a source, and with a
 test that does not use a simulator.

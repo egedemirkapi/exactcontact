@@ -2,6 +2,7 @@
 from functools import partial
 
 from exactcontact import CASES, measure
+from exactcontact.__main__ import cell
 from exactcontact.engines import drake, mujoco
 
 RUNS = {
@@ -21,8 +22,7 @@ if __name__ == "__main__":
         row = []
         for simulate in RUNS.values():
             try:
-                value = measure(case, simulate) / case.exact
-                row.append(">3" if value == float("inf") else f"{value:.2f}")
+                row.append(cell(case, measure(case, simulate)))
             except RuntimeError:
                 row.append("failed")
         print(f"| {case.name} | " + " | ".join(row) + " |", flush=True)

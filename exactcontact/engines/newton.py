@@ -10,7 +10,7 @@ import newton
 import numpy as np
 import warp as wp
 
-from ..scene import G, Run
+from ..scene import JAW_HALF, JAW_MASS, Run
 
 wp.config.log_level = wp.LOG_WARNING  # no start-up banner above the table
 
@@ -19,7 +19,7 @@ SOLVERS = {"xpbd": "SolverXPBD", "semi_implicit": "SolverSemiImplicit"}
 
 
 def model(scene):
-    builder = newton.ModelBuilder(gravity=(0.0, 0.0, -G))
+    builder = newton.ModelBuilder(gravity=(0.0, 0.0, -scene.gravity))
     cfg = builder.default_shape_cfg.copy()
     cfg.mu = scene.mu
     cfg.density = 0.0   # mass and inertia are given to the body
@@ -34,6 +34,19 @@ def model(scene):
         builder.add_shape_cylinder(body, radius=scene.size[0], half_height=scene.size[1], cfg=cfg)
     else:
         builder.add_shape_sphere(body, radius=scene.size[0], cfg=cfg)
+    if scene.squeeze:
+        hx, hy, hz = JAW_HALF
+        k = JAW_MASS / 3
+        height = 2 * scene.half_height + hz
+        jaw = builder.add_link(
+            xform=wp.transform((0.0, 0.0, height), wp.quat_identity()), mass=JAW_MASS,
+            inertia=wp.mat33(k * (hy * hy + hz * hz), 0, 0, 0, k * (hx * hx + hz * hz), 0,
+                             0, 0, k * (hx * hx + hy * hy)), lock_inertia=True)
+        builder.add_shape_box(jaw, hx=hx, hy=hy, hz=hz, cfg=cfg)
+        joint = builder.add_joint_prismatic(
+            -1, jaw, parent_xform=wp.transform((0.0, 0.0, height), wp.quat_identity()),
+            axis=(0.0, 0.0, 1.0))
+        builder.add_articulation([joint])
     return builder.finalize()
 
 
@@ -55,6 +68,8 @@ def simulate(scene, setting="xpbd", step=0.001, watch=None, **options):
             force, torque = scene.load_at((i + 1) * step)
             now.clear_forces()
             now.body_f.numpy()[0] = [*force, *torque]   # world frame, at the centre of mass
+            if scene.squeeze:
+                now.body_f.numpy()[1] = [0, 0, -scene.squeeze_at((i + 1) * step), 0, 0, 0]
             pipeline.collide(now, contacts)
             solver.step(now, after, control, contacts, step)
             now, after = after, now

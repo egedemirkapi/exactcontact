@@ -86,6 +86,24 @@ def _coast():
                 "value", _ball, 1.0, lambda s, run: _speed(run, 0.5) / _speed(run, 0.1))
 
 
+def _grip_creep():
+    half = (0.02, 0.02, 0.01)
+
+    def scene():
+        s = Scene("box", half, mass=0.05, squeeze=10.0)
+        # both faces hold 2 mu N; pull with half of that
+        pull = reference.grip_limit(s.mu, s.squeeze) / 2
+        return Scene("box", half, mass=s.mass, force=(pull, 0.0, 0.0), squeeze=s.squeeze)
+
+    def creep(s, run):
+        half = len(run.t) // 2
+        if np.abs(run.v[half:, 2]).max() > 0.01:
+            raise RuntimeError("the gripped block is not steady (it hops or is thrown out of the jaws)")
+        return 1000 * float(run.v[half:, 0].mean())
+    return Case("grip-creep", "gripped block pulled with half its limit, creep in mm/s",
+                "value", scene, 0.0, creep)
+
+
 CASES = {c.name: c for c in [
     _slide("slide", 0.0, "square block pushed along a face axis"),
     _slide("slide-diagonal", np.pi / 4, "the same block pushed at 45 degrees"),
@@ -95,4 +113,5 @@ CASES = {c.name: c for c in [
     _tip(),
     _roll(),
     _coast(),
+    _grip_creep(),
 ]}

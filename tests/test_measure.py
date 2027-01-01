@@ -51,3 +51,8 @@ def rigid_block(scene):
 def test_perfect_block_scores_one(name):
     # the 1 % tolerance of `moved` is the whole error
     assert measure(CASES[name], rigid_block) == pytest.approx(1.01, abs=0.005)
+
+
+def test_a_block_that_does_not_move_has_no_grip_creep():
+    case = CASES["grip-creep"]
+    assert measure(case, lambda scene: run_with_speed(np.zeros_like)) == case.exact == 0.0

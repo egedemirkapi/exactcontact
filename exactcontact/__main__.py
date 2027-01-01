@@ -10,6 +10,8 @@ from .measure import HIGH, measure
 def cell(case, value):
     if value == float("inf"):
         return f">{HIGH:g}"
+    if not case.exact:  # no ratio to an exact zero: the value itself
+        return f"{value:.2f}"
     return f"{value / case.exact:.2f}"
 
 
@@ -24,7 +26,8 @@ def main(names):
             found.append(f"{package} {version(package)}")
         except ImportError:
             pass
-    print("Measured / exact. 1.00 is exact. " + ", ".join(found) + ".\n")
+    print("Measured / exact, 1.00 is exact; grip-creep is in mm/s, 0.00 is exact. "
+          + ", ".join(found) + ".\n")
     print("| case | " + " | ".join(label for label, _ in runners) + " |")
     print("|---" * (len(runners) + 1) + "|")
     for case in cases:

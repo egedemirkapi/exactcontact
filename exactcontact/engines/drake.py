@@ -14,11 +14,14 @@ import numpy as np
 from pydrake.common import MemoryFile
 from pydrake.common.value import Value
 from pydrake.geometry import (
+    AddCompliantHydroelasticProperties,
     AddCompliantHydroelasticPropertiesForHalfSpace,
     AddContactMaterial,
     AddRigidHydroelasticProperties,
     Box,
+    CollisionFilterDeclaration,
     Cylinder,
+    GeometrySet,
     HalfSpace,
     InMemoryMesh,
     Mesh,
@@ -34,11 +37,11 @@ from pydrake.multibody.plant import (
     DiscreteContactApproximation,
     ExternallyAppliedSpatialForce,
 )
-from pydrake.multibody.tree import SpatialInertia, UnitInertia
+from pydrake.multibody.tree import PrismaticJoint, SpatialInertia, UnitInertia
 from pydrake.systems.analysis import Simulator
 from pydrake.systems.framework import DiagramBuilder
 
-from ..scene import G, Run
+from ..scene import JAW_HALF, JAW_MASS, Run
 
 # Drake warns that a rigid floor is ignored by its deformable bodies; there are none here.
 logging.getLogger("drake").setLevel(logging.ERROR)
@@ -54,6 +57,8 @@ def _properties(scene, kind, modulus):
     AddContactMaterial(friction=CoulombFriction(scene.mu, scene.mu), properties=p)
     if kind == "soft-half-space":
         AddCompliantHydroelasticPropertiesForHalfSpace(THICKNESS, modulus, p)
+    elif kind == "soft-jaw":
+        AddCompliantHydroelasticProperties(min(JAW_HALF), modulus, p)
     elif kind == "rigid":
         AddRigidHydroelasticProperties(min(scene.size) / 8, p)
     return p
@@ -91,28 +96,46 @@ def _shape(scene, fine):
     return Sphere(scene.size[0])
 
 
-def simulate(scene, setting="point", step=0.001, modulus=MODULUS, approximation=None, watch=None):
+def simulate(scene, setting="point", step=0.001, modulus=MODULUS, approximation=None,
+             stiction_tolerance=None, watch=None):
     """approximation: a DiscreteContactApproximation name; None keeps Drake's default.
+    stiction_tolerance: m/s, Drake's allowed slip in static friction; None keeps its default.
     watch: called as watch(time, plant, plant_context) after each step."""
     if setting not in SETTINGS:
         raise ValueError(f"unknown setting {setting!r}")
     point = setting == "point"
     floor_kind, body_kind = ("point", "point") if point else ("soft-half-space", "rigid")
     builder = DiagramBuilder()
-    plant, _ = AddMultibodyPlantSceneGraph(builder, step)
+    plant, scene_graph = AddMultibodyPlantSceneGraph(builder, step)
     if approximation:
         plant.set_discrete_contact_approximation(
             getattr(DiscreteContactApproximation, approximation))
+    if stiction_tolerance:
+        plant.set_stiction_tolerance(stiction_tolerance)
     plant.set_contact_model(ContactModel.kPoint if point else ContactModel.kHydroelastic)
     ix, iy, iz = (i / scene.mass for i in scene.inertia)
     body = plant.AddRigidBody("body", SpatialInertia(
         scene.mass, [0, 0, 0], UnitInertia(ix, iy, iz)))
-    plant.RegisterCollisionGeometry(
+    floor = plant.RegisterCollisionGeometry(
         plant.world_body(), HalfSpace.MakePose([0, 0, 1], [0, 0, 0]), HalfSpace(), "floor",
         _properties(scene, floor_kind, modulus))
     plant.RegisterCollisionGeometry(
         body, RigidTransform(), _shape(scene, setting.endswith("fine")), "body", _properties(scene, body_kind, modulus))
-    plant.mutable_gravity_field().set_gravity_vector([0, 0, -G])
+    jaw = None
+    if scene.squeeze:
+        jaw = plant.AddRigidBody("jaw", SpatialInertia.SolidBoxWithMass(
+            JAW_MASS, *(2 * s for s in JAW_HALF)))
+        joint = plant.AddJoint(PrismaticJoint(
+            "slide", plant.world_frame(), jaw.body_frame(), [0, 0, 1]))
+        # touching the body; 2 um in, as for the floor
+        joint.set_default_translation(2 * scene.half_height + JAW_HALF[2] - 2e-6)
+        top = plant.RegisterCollisionGeometry(
+            jaw, RigidTransform(), Box(*(2 * s for s in JAW_HALF)), "jaw",
+            _properties(scene, "point" if point else "soft-jaw", modulus))
+        # the two jaws never touch; Drake rejects a soft box near a soft half space
+        scene_graph.collision_filter_manager().Apply(CollisionFilterDeclaration().ExcludeBetween(
+            GeometrySet([floor]), GeometrySet([top])))
+    plant.mutable_gravity_field().set_gravity_vector([0, 0, -scene.gravity])
     plant.Finalize()
     diagram = builder.Build()
 
@@ -131,7 +154,14 @@ def simulate(scene, setting="point", step=0.001, modulus=MODULUS, approximation=
     def apply(time):
         force, torque = scene.load_at(time)
         load.F_Bq_W = SpatialForce(torque, force)
-        port.FixValue(context, Value([load]))
+        loads = [load]
+        if jaw:
+            press = ExternallyAppliedSpatialForce()
+            press.body_index = jaw.index()
+            press.p_BoBq_B = [0, 0, 0]
+            press.F_Bq_W = SpatialForce([0, 0, 0], [0, 0, -scene.squeeze_at(time)])
+            loads.append(press)
+        port.FixValue(context, Value(loads))
     apply(0.0)
     simulator.Initialize()
 
