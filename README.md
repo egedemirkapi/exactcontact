@@ -6,6 +6,21 @@ A block is pushed, a face is twisted, a ball starts to roll. Rigid bodies with
 Coulomb friction give each of these a known answer. This measures how far each
 engine and setting is from it. Simulation only.
 
+![A square block under twist: MuJoCo, MuJoCo Warp and Newton hold 1.7 to 1.9 times the exact
+Coulomb torque, Drake hydroelastic 0.88 and 1.01](docs/twist.svg)
+
+A flat square face is twisted until it turns. MuJoCo, MuJoCo Warp and Newton's XPBD and
+semi-implicit solvers need 1.7 to 1.9 times the torque that Coulomb friction allows for a face
+with uniform pressure. Drake's hydroelastic contact needs 0.88, or 1.01 with a finely divided
+mesh. The picture is drawn by `python experiments/figure.py`.
+
+Try one case, with MuJoCo alone:
+
+```bash
+git clone https://github.com/egedemirkapi/exactcontact && cd exactcontact
+pip install -e ".[mujoco]" && python -m exactcontact twist-square
+```
+
 ## Results
 
 `python -m exactcontact`, MuJoCo 4.2.0, MuJoCo Warp 4.2.0, Drake 1.60.0 and

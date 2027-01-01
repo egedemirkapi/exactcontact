@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="458" viewBox="0 0 720 458" font-family="system-ui, sans-serif">
+<rect width="720" height="458" fill="#fcfcfb"/>
+<text x="24" y="34" font-size="18" fill="#0b0b0b" text-anchor="start" font-weight="600">How hard must you twist a flat block before it turns?</text>
+<text x="24" y="56" font-size="13" fill="#52514e" text-anchor="start" font-weight="400">Torque at which each simulated square block turns, divided by the exact Coulomb answer.</text>
+<text x="24" y="74" font-size="13" fill="#52514e" text-anchor="start" font-weight="400">1.00 is exact. Above 1, the simulated block holds more than friction allows.</text>
+<path d="M230 100V380" stroke="#e4e3df"/>
+<text x="230" y="398" font-size="12" fill="#52514e" text-anchor="middle" font-weight="400">0.0</text>
+<path d="M337.5 100V380" stroke="#e4e3df"/>
+<text x="337.5" y="398" font-size="12" fill="#52514e" text-anchor="middle" font-weight="400">0.5</text>
+<path d="M552.5 100V380" stroke="#e4e3df"/>
+<text x="552.5" y="398" font-size="12" fill="#52514e" text-anchor="middle" font-weight="400">1.5</text>
+<path d="M660 100V380" stroke="#e4e3df"/>
+<text x="660" y="398" font-size="12" fill="#52514e" text-anchor="middle" font-weight="400">2.0</text>
+<path d="M445 96V380" stroke="#0b0b0b" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="220" y="130" font-size="13" fill="#0b0b0b" text-anchor="end" font-weight="400">MuJoCo, default</text>
+<path d="M230 115h363.8q4 0 4 4v12q0 4 -4 4h-363.8z" fill="#2a78d6" data-setting="mujoco default" data-value="1.71"/>
+<text stroke="#fcfcfb" stroke-width="6" paint-order="stroke" x="605.825" y="130" font-size="13" fill="#0b0b0b" text-anchor="start" font-weight="600">1.71</text>
+<text x="220" y="164" font-size="13" fill="#0b0b0b" text-anchor="end" font-weight="400">MuJoCo, elliptic cone</text>
+<path d="M230 149h396.7q4 0 4 4v12q0 4 -4 4h-396.7z" fill="#2a78d6" data-setting="mujoco elliptic" data-value="1.86"/>
+<text stroke="#fcfcfb" stroke-width="6" paint-order="stroke" x="638.653" y="164" font-size="13" fill="#0b0b0b" text-anchor="start" font-weight="600">1.86</text>
+<text x="220" y="198" font-size="13" fill="#0b0b0b" text-anchor="end" font-weight="400">MuJoCo Warp, default</text>
+<path d="M230 183h363.8q4 0 4 4v12q0 4 -4 4h-363.8z" fill="#2a78d6" data-setting="mujoco_warp default" data-value="1.71"/>
+<text stroke="#fcfcfb" stroke-width="6" paint-order="stroke" x="605.825" y="198" font-size="13" fill="#0b0b0b" text-anchor="start" font-weight="600">1.71</text>
+<text x="220" y="232" font-size="13" fill="#0b0b0b" text-anchor="end" font-weight="400">MuJoCo Warp, elliptic cone</text>
+<path d="M230 217h396.7q4 0 4 4v12q0 4 -4 4h-396.7z" fill="#2a78d6" data-setting="mujoco_warp elliptic" data-value="1.86"/>
+<text stroke="#fcfcfb" stroke-width="6" paint-order="stroke" x="638.653" y="232" font-size="13" fill="#0b0b0b" text-anchor="start" font-weight="600">1.86</text>
+<text x="220" y="266" font-size="13" fill="#0b0b0b" text-anchor="end" font-weight="400">Newton, XPBD</text>
+<path d="M230 251h396.0q4 0 4 4v12q0 4 -4 4h-396.0z" fill="#2a78d6" data-setting="newton xpbd" data-value="1.86"/>
+<text stroke="#fcfcfb" stroke-width="6" paint-order="stroke" x="638.033" y="266" font-size="13" fill="#0b0b0b" text-anchor="start" font-weight="600">1.86</text>
+<text x="220" y="300" font-size="13" fill="#0b0b0b" text-anchor="end" font-weight="400">Newton, semi-implicit</text>
+<path d="M230 285h396.7q4 0 4 4v12q0 4 -4 4h-396.7z" fill="#2a78d6" data-setting="newton semi_implicit" data-value="1.86"/>
+<text stroke="#fcfcfb" stroke-width="6" paint-order="stroke" x="638.653" y="300" font-size="13" fill="#0b0b0b" text-anchor="start" font-weight="600">1.86</text>
+<text x="220" y="334" font-size="13" fill="#0b0b0b" text-anchor="end" font-weight="400">Drake, hydroelastic</text>
+<path d="M230 319h185.4q4 0 4 4v12q0 4 -4 4h-185.4z" fill="#2a78d6" data-setting="drake hydroelastic" data-value="0.88"/>
+<text stroke="#fcfcfb" stroke-width="6" paint-order="stroke" x="427.443" y="334" font-size="13" fill="#0b0b0b" text-anchor="start" font-weight="600">0.88</text>
+<text x="220" y="368" font-size="13" fill="#0b0b0b" text-anchor="end" font-weight="400">Drake, hydroelastic, fine mesh</text>
+<path d="M230 353h212.1q4 0 4 4v12q0 4 -4 4h-212.1z" fill="#2a78d6" data-setting="drake hydroelastic-fine" data-value="1.01"/>
+<text stroke="#fcfcfb" stroke-width="6" paint-order="stroke" x="454.076" y="368" font-size="13" fill="#0b0b0b" text-anchor="start" font-weight="600">1.01</text>
+<text x="445" y="398" font-size="12" fill="#0b0b0b" text-anchor="middle" font-weight="600">1.0 exact</text>
+<text x="24" y="424" font-size="12" fill="#52514e" text-anchor="start" font-weight="400">Exact answer: rigid block, uniform pressure, one friction coefficient. Simulation only.</text>
+<text x="24" y="442" font-size="12" fill="#52514e" text-anchor="start" font-weight="400">MuJoCo 4.2.0, MuJoCo Warp 4.2.0, Newton 1.9.0, Drake 1.60.0. CPU, 1 ms steps.</text>
+</svg>
