@@ -60,6 +60,28 @@ MuJoCo and 1.24 in Warp, so there the two-decimal numbers are not all equal.
 average point of the face, so it resists twisting too much. More in
 [patchfriction](https://github.com/egedemirkapi/patchfriction).
 
+No option we tried removes this (`python experiments/twist_settings.py`, about half a
+minute): noslip, 1000 solver iterations, the CG and PGS solvers, `impratio` 100, other
+integrators and stiffer contact leave the square at 1.71 / 1.86 and the disc within
+0.02 of 1.33 / 1.51 (default / elliptic). Torsional friction (`condim` 4 or 6) only
+adds to it. The time step does not matter either (`experiments/sensitivity.py`).
+
+Moving the contact points does. Make the face that collides smaller, so that its rim
+sits at the mean radius of the real face, and keep mass and inertia:
+
+| elliptic cone | twist-square | twist-disc | slide-and-twist | tip |
+|---|---|---|---|---|
+| face as it is | **1.86** | **1.51** | **1.24** | 0.98 |
+| rim at the mean radius | 1.01 | 1.01 | 0.98 | **0.51** |
+
+The price is the last column: the body now stands on a narrower base and tips at
+about half the load (0.54 with the default cone, which is what statics gives for that
+base; the elliptic cone reads a little lower, not traced). It is a demonstration of the
+cause, not a fix to use for a body that can tip. With the default pyramidal cone the
+smaller face reads low instead (0.92, 0.86 and 0.81 for the first three). These numbers are MuJoCo 4.2.0. On 3.17.0,
+which Python 3.10 gets, the disc cells move more (1.43 to 1.51 elliptic), and with
+`solref` 0.002 the disc bounces on the floor at 1 ms, so the script prints 0.00 there.
+
 **MuJoCo default, 45 degrees.** The pyramidal cone is weaker between its axes,
 by 1/sqrt(2).
 

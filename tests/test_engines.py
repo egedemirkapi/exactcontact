@@ -1,10 +1,12 @@
 """A few results that pin the engine modules down. Skipped if an engine is missing."""
+import runpy
 from functools import partial
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from exactcontact import CASES, Scene, measure, moved
+from exactcontact import CASES, Scene, measure, moved, reference
 
 
 def ratio(case, simulate):
@@ -142,3 +144,36 @@ def test_newton_semi_implicit_at_2_ms_needs_less_contact_damping(newton_engine, 
 def test_newton_refuses_an_unknown_setting(newton_engine):
     with pytest.raises(ValueError):
         newton_engine.simulate(CASES["slide"].scene(1.0), "vbd")
+
+
+@pytest.fixture
+def twist_settings(mujoco_engine):
+    path = Path(__file__).parents[1] / "experiments" / "twist_settings.py"
+    return runpy.run_path(str(path))
+
+
+@pytest.mark.parametrize("name,options", [("noslip_iterations 10", (10, 10.0)),
+                                          ("impratio 100", (0, 100.0))])
+def test_mujoco_twist_option_reaches_the_solver_and_changes_nothing(
+        twist_settings, monkeypatch, name, options):
+    import mujoco
+    seen = set()
+    step = mujoco.mj_step
+
+    def spy(m, d):
+        seen.add((m.opt.noslip_iterations, m.opt.impratio))
+        step(m, d)
+
+    monkeypatch.setattr(mujoco, "mj_step", spy)
+    simulate = twist_settings["simulate"](twist_settings["OPTIONS"][name], "elliptic")
+    assert ratio("twist-square", simulate) == pytest.approx(1.86, abs=0.02)
+    assert seen == {options}
+
+
+def test_mujoco_twist_is_exact_with_the_rim_at_the_mean_radius_and_tips_early(twist_settings):
+    simulate = twist_settings["simulate"](twist_settings["rim_at_mean_radius"], "elliptic")
+    assert ratio("twist-square", simulate) == pytest.approx(1.0, abs=0.02)
+    # statics: the support is now this much narrower than the body
+    narrower = reference.mean_radius("box", (0.05, 0.05)) / (np.sqrt(2) * 0.05)
+    default = twist_settings["simulate"](twist_settings["rim_at_mean_radius"], "default")
+    assert ratio("tip", default) == pytest.approx(narrower, abs=0.02)
