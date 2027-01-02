@@ -291,6 +291,5 @@ may know a better setting. Pull requests that add one are welcome.
   solvers on one shared back end rather than engines as shipped.
 - [GAUGE](https://arxiv.org/abs/2608.05948) compares engines with measured data.
 
-What this adds: the same exact case on engines as shipped, with flat-face friction
-(twist, force with twist) included, and one function per case. That came from a
-web search on 31 Dec 2026, which can miss things.
+this is for people who train or test robots in simulation, and want to know how far to trust contact and friction before moving to a real robot. I built it because I want to understand where simulators differ from the textbook answer.
+
